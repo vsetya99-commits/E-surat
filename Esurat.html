@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Surat Cloud (Template Mode)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Roboto+Mono&display=swap');
+
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; }
+            .print-area { display: block !important; padding: 0 !important; margin: 0 !important; width: 100% !important; }
+            main { margin: 0 !important; padding: 0 !important; }
+            .letter-preview { box-shadow: none !important; margin: 0 !important; width: 100% !important; transform: scale(1) !important; border: none !important; }
+        }
+
+        .letter-preview {
+            background: white;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            color: black;
+            padding: 2cm;
+            width: 210mm;
+            min-height: 297mm;
+            margin: auto;
+            transition: all 0.3s ease;
+        }
+
+        .paper-f4 { min-height: 330mm; }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        #global-loader {
+            position: fixed; inset: 0; z-index: 9999; background: white;
+            display: flex; align-items: center; justify-content: center; flex-direction: column;
+            gap: 1rem; transition: opacity 0.5s;
+        }
+
+        .kop-line {
+            border-bottom: 3px solid black;
+            position: relative;
+            margin-bottom: 5px;
+        }
+        .kop-line::after {
+            content: "";
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            right: 0;
+            border-bottom: 1px solid black;
+        }
+    </style>
+</head>
+<body class="antialiased text-slate-800">
+
+    <div id="global-loader" class="no-print">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <p class="text-slate-500 font-bold text-sm tracking-wide uppercase">Sinkronisasi Cloud...</p>
+    </div>
+
+    <div id="print-view" class="hidden print-area"></div>
+
+    <header class="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-50 no-print shadow-sm">
+        <div class="container mx-auto px-4 h-16 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 p-2 rounded-xl shadow-lg shadow-indigo-200">
+                    <i data-lucide="archive" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-800 leading-none">E-Surat <span class="text-indigo-600">Pro</span></h1>
+                    <div class="flex items-center gap-1.5 mt-1">
+                        <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-300 animate-pulse"></span>
+                        <p id="status-text" class="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">Connecting...</p>
+                    </div>
+                </div>
+            </div>
+            
+            <nav class="flex bg-slate-100 p-1 rounded-xl no-print overflow-x-auto">
+                <button onclick="switchTab('arsip')" id="btn-tab-arsip" class="px-5 py-2 rounded-lg text-xs font-bold transition-all bg-white shadow-sm text-indigo-600 whitespace-nowrap">ARSIP</button>
+                <button onclick="switchTab('buat')" id="btn-tab-buat" class="px-5 py-2 rounded-lg text-xs font-bold transition-all text-slate-500 whitespace-nowrap">BUAT SURAT</button>
+                <button onclick="switchTab('setelan')" id="btn-tab-setelan" class="px-5 py-2 rounded-lg text-xs font-bold transition-all text-slate-500 whitespace-nowrap">SETELAN</button>
+            </nav>
+
+            <div class="hidden md:block text-right">
+                <p id="user-display" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Guest User</p>
+                <p class="text-[9px] text-slate-300" id="app-version">v2.9 Template</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto mt-8 px-4 pb-20 no-print">
+        
+        <!-- ARSIP SECTION -->
+        <section id="tab-arsip" class="space-y-6">
+            <div class="bg-white p-6 rounded-[2.5rem] border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div class="flex bg-slate-100 p-1 rounded-2xl w-full md:w-auto">
+                        <button onclick="setFilter('masuk')" id="btn-cat-masuk" class="flex-1 md:flex-none px-6 py-2.5 rounded-xl text-sm font-bold bg-white text-indigo-600 shadow-sm transition-all">Surat Masuk</button>
+                        <button onclick="setFilter('keluar')" id="btn-cat-keluar" class="flex-1 md:flex-none px-6 py-2.5 rounded-xl text-sm font-bold text-slate-500 transition-all">Surat Keluar</button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                        <div class="flex items-center gap-2 bg-slate-50 px-4 py-2 rounded-2xl border border-slate-100">
+                            <i data-lucide="calendar-range" class="w-4 h-4 text-slate-400"></i>
+                            <select id="filter-bulan" onchange="renderGrid()" class="bg-transparent text-xs font-bold text-slate-600 outline-none">
+                                <option value="all">Semua Bulan</option>
+                                <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+                                <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+                                <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+                                <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+                            </select>
+                            <select id="filter-tahun" onchange="renderGrid()" class="bg-transparent text-xs font-bold text-slate-600 outline-none"></select>
+                        </div>
+                        <button onclick="openUploadModal()" class="flex-1 md:flex-none flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-2xl text-sm font-bold transition shadow-xl shadow-indigo-100">
+                            <i data-lucide="plus-circle" class="w-5 h-5"></i> <span>Tambah</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest px-2">
+                    <i data-lucide="layers" class="w-3 h-3"></i>
+                    <span>Ditemukan: <span id="count-display" class="text-indigo-600">0</span> Arsip</span>
+                </div>
+            </div>
+            <div id="arsip-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+            <div id="empty-state" class="hidden text-center py-32 bg-white/50 rounded-[2.5rem] border-2 border-dashed border-slate-200">
+                <i data-lucide="folder-open" class="w-10 h-10 text-slate-300 mx-auto mb-6"></i>
+                <h3 class="text-slate-500 font-bold text-lg">Tidak ada arsip ditemukan</h3>
+            </div>
+        </section>
+
+        <!-- BUAT SURAT SECTION -->
+        <section id="tab-buat" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div class="lg:col-span-4 space-y-4 no-print">
+                    <div class="bg-white p-6 rounded-[2.5rem] border border-slate-200 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-2"><i data-lucide="edit-3" class="w-4 h-4 text-indigo-500"></i> Konten Surat</h3>
+                        </div>
+
+                        <!-- Menu Template -->
+                        <div class="mb-4">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-2 tracking-widest">Pilih Template Surat</label>
+                            <select id="select-template" onchange="applyTemplate(this.value)" class="w-full px-4 py-3 bg-indigo-50 border border-indigo-100 rounded-xl text-sm font-bold text-indigo-700 outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                                <option value="">-- Gunakan Template --</option>
+                                <option value="keterangan">Surat Keterangan</option>
+                                <option value="tugas">Surat Tugas</option>
+                                <option value="undangan">Surat Undangan</option>
+                                <option value="mutasi">Surat Mutasi Siswa</option>
+                                <option value="pindah">Surat Penerimaan Siswa Pindahan</option>
+                                <option value="sppd">Surat SPPD</option>
+                            </select>
+                        </div>
+
+                        <input type="text" id="in-nomor" placeholder="Nomor Surat" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 transition-all" oninput="updatePreview()">
+                        <input type="text" id="in-perihal" placeholder="Perihal" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500 transition-all" oninput="updatePreview()">
+                        <input type="date" id="in-tanggal" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" oninput="updatePreview()">
+                        <textarea id="in-isi" rows="12" placeholder="Ketik isi surat di sini..." class="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none resize-none custom-scrollbar" oninput="updatePreview()"></textarea>
+                        <input type="text" id="in-ttd" placeholder="Nama Penandatangan" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" oninput="updatePreview()">
+                        
+                        <div class="grid grid-cols-2 gap-3 pt-4">
+                            <button onclick="window.print()" class="bg-slate-800 hover:bg-black text-white py-3.5 rounded-2xl font-bold text-xs transition uppercase tracking-wider flex items-center justify-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i> Cetak</button>
+                            <button onclick="saveCreatedSurat()" class="bg-indigo-600 hover:bg-indigo-700 text-white py-3.5 rounded-2xl font-bold text-xs transition shadow-lg shadow-indigo-100 uppercase tracking-wider flex items-center justify-center gap-2"><i data-lucide="save" class="w-4 h-4"></i> Simpan</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-8 bg-slate-200 rounded-[2.5rem] p-8 overflow-auto max-h-[85vh] flex justify-center shadow-inner relative">
+                    <div id="preview-container" class="letter-preview scale-[0.6] origin-top"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SETELAN SECTION -->
+        <section id="tab-setelan" class="hidden">
+            <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Data Instansi -->
+                <div class="bg-white p-8 rounded-[2.5rem] border border-slate-200 shadow-sm space-y-6">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                        <div class="bg-indigo-50 p-2 rounded-xl text-indigo-600"><i data-lucide="building-2" class="w-5 h-5"></i></div>
+                        <h3 class="font-bold text-slate-800">Profil Instansi</h3>
+                    </div>
+                    <div class="space-y-4">
+                        <input type="text" id="set-gov" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" placeholder="PEMERINTAH KOTA CONTOH">
+                        <input type="text" id="set-dept" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" placeholder="DINAS PENDIDIKAN DIGITAL">
+                        <textarea id="set-address" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none h-20 resize-none" placeholder="Alamat & Kontak"></textarea>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="triggerLogo('left')" class="aspect-square border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center bg-slate-50 transition-colors group">
+                            <img id="preview-logo-left" class="w-16 h-16 object-contain hidden mb-2">
+                            <i id="icon-logo-left" data-lucide="image-plus" class="w-8 h-8 text-slate-300"></i>
+                            <span class="text-[9px] font-bold text-slate-400 mt-1 uppercase">Logo Kiri</span>
+                        </button>
+                        <input type="file" id="file-logo-left" class="hidden" accept="image/*" onchange="handleLogoUpload(this, 'left')">
+                        
+                        <button onclick="triggerLogo('right')" class="aspect-square border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center bg-slate-50 transition-colors group">
+                            <img id="preview-logo-right" class="w-16 h-16 object-contain hidden mb-2">
+                            <i id="icon-logo-right" data-lucide="image-plus" class="w-8 h-8 text-slate-300"></i>
+                            <span class="text-[9px] font-bold text-slate-400 mt-1 uppercase">Logo Kanan</span>
+                        </button>
+                        <input type="file" id="file-logo-right" class="hidden" accept="image/*" onchange="handleLogoUpload(this, 'right')">
+                    </div>
+                </div>
+
+                <!-- Format Dokumen -->
+                <div class="bg-white p-8 rounded-[2.5rem] border border-slate-200 shadow-sm space-y-6">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                        <div class="bg-emerald-50 p-2 rounded-xl text-emerald-600"><i data-lucide="settings-2" class="w-5 h-5"></i></div>
+                        <h3 class="font-bold text-slate-800">Format Dokumen</h3>
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-3">Ukuran Kertas</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button onclick="setDocConfig('paper', 'a4')" id="btn-paper-a4" class="p-3 border rounded-xl text-xs font-bold transition-all">A4</button>
+                                <button onclick="setDocConfig('paper', 'f4')" id="btn-paper-f4" class="p-3 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 transition-all">F4</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Ukuran Font</label>
+                                <select id="set-font-size" onchange="setDocConfig('fontSize', this.value)" class="w-full bg-slate-50 border border-slate-200 p-2 rounded-lg text-sm">
+                                    <option value="10pt">10pt</option><option value="11pt">11pt</option><option value="12pt" selected>12pt</option><option value="13pt">13pt</option><option value="14pt">14pt</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Gaya Font</label>
+                                <select id="set-font-family" onchange="setDocConfig('fontFamily', this.value)" class="w-full bg-slate-50 border border-slate-200 p-2 rounded-lg text-sm">
+                                    <option value="serif">Serif (Formal)</option><option value="sans">Sans (Modern)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="saveSettings()" id="btn-save-settings" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold uppercase tracking-widest text-xs">Simpan Setelan</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL UPLOAD ARSIP -->
+    <div id="modal-upload" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 backdrop-blur-sm hidden p-4 no-print">
+        <div class="bg-white w-full max-w-xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h3 class="text-xl font-bold text-slate-800">Unggah Arsip Digital</h3>
+                <button onclick="closeUploadModal()" class="text-slate-400 hover:text-slate-600 transition p-2 bg-white rounded-xl"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-8 space-y-5 overflow-y-auto custom-scrollbar">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-2 tracking-widest">Jenis Surat</label>
+                        <select id="up-kategori" class="w-full px-4 py-3 bg-slate-100 border-none rounded-2xl text-sm font-bold text-indigo-600 outline-none">
+                            <option value="masuk">SURAT MASUK</option><option value="keluar">SURAT KELUAR</option>
+                        </select>
+                    </div>
+                    <input type="text" id="up-nomor" placeholder="Nomor Surat" class="w-full px-4 py-3 bg-slate-100 rounded-2xl text-sm outline-none">
+                    <input type="date" id="up-tanggal" class="w-full px-4 py-3 bg-slate-100 rounded-2xl text-sm outline-none">
+                </div>
+                <input type="text" id="up-perihal" placeholder="Perihal" class="w-full px-4 py-3 bg-slate-100 rounded-2xl text-sm outline-none">
+                <div id="drop-zone" class="border-2 border-dashed border-slate-200 rounded-3xl p-8 text-center bg-slate-50 cursor-pointer">
+                    <input type="file" id="up-file" class="hidden" accept="image/*,application/pdf" onchange="handleFileSelect(this)">
+                    <div id="upload-placeholder"><i data-lucide="cloud-upload" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i><p class="text-xs font-bold text-slate-500">Pilih file scan surat</p></div>
+                    <div id="upload-preview" class="hidden text-xs font-bold text-slate-700"></div>
+                </div>
+            </div>
+            <div class="p-8 bg-slate-50 border-t border-slate-100">
+                <button id="btn-save-upload" onclick="saveUploadArsip()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-4 rounded-2xl font-bold uppercase tracking-widest text-xs">Simpan ke Arsip</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, addDoc, collection, onSnapshot, query, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'esurat-platinum';
+
+        let user = null;
+        let allSurat = [];
+        let currentFilter = 'masuk';
+
+        let settings = {
+            gov: 'PEMERINTAH KOTA CONTOH',
+            dept: 'DINAS PENDIDIKAN DIGITAL',
+            address: 'Jl. Teknologi No. 404. Telp: (021) 12345678',
+            logoLeft: '', logoRight: '', paper: 'a4', fontSize: '12pt', fontFamily: 'serif'
+        };
+
+        const templates = {
+            keterangan: {
+                perihal: "Surat Keterangan Aktif Belajar",
+                nomor: "421/..../SMP-XX/I/2026",
+                isi: "Yang bertanda tangan di bawah ini, Kepala SMP Negeri Contoh menerangkan bahwa:\n\nNama : [NAMA SISWA]\nNIS / NISN : [NIS SISWA]\nTempat/Tgl Lahir : [TEMPAT, TGL LAHIR]\nKelas : [KELAS]\n\nAdalah benar siswa tersebut di atas yang masih aktif belajar pada SMP Negeri Contoh pada Tahun Pelajaran 2025/2026.\n\nDemikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya."
+            },
+            tugas: {
+                perihal: "Surat Tugas",
+                nomor: "090/..../SMP-XX/I/2026",
+                isi: "Kepala SMP Negeri Contoh, dengan ini menugaskan kepada:\n\nNama : [NAMA PENERIMA TUGAS]\nNIP : [NIP]\nPangkat/Gol : [PANGKAT]\nJabatan : [JABATAN]\n\nUntuk : Melaksanakan tugas sebagai pendamping lomba pada:\nHari : [HARI]\nTanggal : [TANGGAL]\nTempat : [LOKASI]\n\nDemikian surat tugas ini diberikan agar dilaksanakan dengan penuh tanggung jawab."
+            },
+            undangan: {
+                perihal: "Undangan Rapat Dinas",
+                nomor: "005/..../SMP-XX/I/2026",
+                isi: "Mengharap dengan hormat kehadiran Bapak/Ibu/Saudara pada:\n\nHari : [HARI]\nTanggal : [TANGGAL]\nWaktu : [JAM]\nTempat : [LOKASI]\nAcara : [ACARA/KEGIATAN]\n\nMengingat pentingnya acara tersebut, dimohon hadir tepat pada waktunya.\n\nDemikian undangan ini disampaikan, atas perhatian dan kehadirannya diucapkan terima kasih."
+            },
+            mutasi: {
+                perihal: "Surat Keterangan Mutasi Siswa",
+                nomor: "422/..../SMP-XX/I/2026",
+                isi: "Sesuai permohonan orang tua/wali siswa untuk mutasi sekolah, maka Kepala SMP Negeri Contoh memberikan izin pindah/mutasi kepada:\n\nNama : [NAMA SISWA]\nNISN : [NISN]\nKelas : [KELAS]\n\nKe Sekolah : [NAMA SEKOLAH TUJUAN]\nAlamat : [ALAMAT TUJUAN]\nAlasan : Ikut Orang Tua\n\nBersama ini kami lampirkan fotokopi raport yang bersangkutan. Sejak surat ini dikeluarkan, siswa tersebut telah resmi mutasi dari sekolah kami."
+            },
+            pindah: {
+                perihal: "Surat Penerimaan Siswa Pindahan",
+                nomor: "421.2/..../SMP-XX/I/2026",
+                isi: "Berdasarkan surat keterangan pindah dari [NAMA SEKOLAH ASAL] Nomor: [NOMOR SURAT ASAL], dengan ini Kepala SMP Negeri Contoh menyatakan bersedia menerima:\n\nNama : [NAMA SISWA]\nNISN : [NISN]\nAsal Sekolah : [SEKOLAH ASAL]\n\nUntuk diterima sebagai siswa di SMP Negeri Contoh pada Kelas [KELAS] Tahun Pelajaran 2025/2026.\n\nDemikian surat keterangan ini disampaikan untuk proses lebih lanjut."
+            },
+            sppd: {
+                perihal: "Surat Perintah Perjalanan Dinas (SPPD)",
+                nomor: "094/..../SMP-XX/I/2026",
+                isi: "1. Pejabat berwenang : Kepala Sekolah\n2. Nama yang diperintah : [NAMA]\n3. Jabatan : [JABATAN]\n4. Maksud Perjalanan : [KEGIATAN]\n5. Alat Angkutan : [KENDARAAN]\n6. Tempat Berangkat : Kediri\n7. Tempat Tujuan : [TUJUAN]\n8. Lamanya Perjalanan : [JUMLAH] Hari\n9. Tanggal Berangkat : [TGL]\n10. Tanggal Kembali : [TGL]\n\nDemikian SPPD ini dibuat untuk dipergunakan sebagaimana mestinya."
+            }
+        };
+
+        async function startApp() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) { await signInWithCustomToken(auth, __initial_auth_token); } 
+                else { await signInAnonymously(auth); }
+                
+                onAuthStateChanged(auth, (u) => {
+                    user = u;
+                    if(user) {
+                        document.getElementById('status-dot').className = "w-2 h-2 rounded-full bg-emerald-500";
+                        document.getElementById('status-text').innerText = "Cloud Sync Active";
+                        document.getElementById('user-display').innerText = user.uid.substring(0, 12);
+                        document.getElementById('global-loader').style.opacity = '0';
+                        setTimeout(() => document.getElementById('global-loader').style.display = 'none', 500);
+                        loadSettings();
+                        listenSurat();
+                        populateTahun();
+                    }
+                });
+            } catch (err) { console.error(err); }
+        }
+
+        window.applyTemplate = (type) => {
+            if(!type) return;
+            const t = templates[type];
+            document.getElementById('in-nomor').value = t.nomor;
+            document.getElementById('in-perihal').value = t.perihal;
+            document.getElementById('in-isi').value = t.isi;
+            updatePreview();
+        };
+
+        async function loadSettings() {
+            if(!user) return;
+            const snap = await getDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'config', 'app_settings'));
+            if(snap.exists()) { settings = snap.data(); updateSettingsUI(); }
+            updatePreview();
+        }
+
+        function updateSettingsUI() {
+            document.getElementById('set-gov').value = settings.gov;
+            document.getElementById('set-dept').value = settings.dept;
+            document.getElementById('set-address').value = settings.address;
+            document.getElementById('set-font-size').value = settings.fontSize;
+            document.getElementById('set-font-family').value = settings.fontFamily;
+            document.getElementById('btn-paper-a4').className = settings.paper === 'a4' ? 'p-3 border rounded-xl text-xs font-bold transition-all bg-indigo-600 text-white shadow-lg' : 'p-3 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-50 transition-all';
+            document.getElementById('btn-paper-f4').className = settings.paper === 'f4' ? 'p-3 border rounded-xl text-xs font-bold transition-all bg-indigo-600 text-white shadow-lg' : 'p-3 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-50 transition-all';
+            if(settings.logoLeft) { document.getElementById('preview-logo-left').src = settings.logoLeft; document.getElementById('preview-logo-left').classList.remove('hidden'); document.getElementById('icon-logo-left').classList.add('hidden'); }
+            if(settings.logoRight) { document.getElementById('preview-logo-right').src = settings.logoRight; document.getElementById('preview-logo-right').classList.remove('hidden'); document.getElementById('icon-logo-right').classList.add('hidden'); }
+        }
+
+        window.updatePreview = () => {
+            const container = document.getElementById('preview-container');
+            if(!container) return;
+            const n = document.getElementById('in-nomor').value || '.../NOMOR/SURAT/2026';
+            const p = document.getElementById('in-perihal').value || 'Perihal Surat';
+            const i = document.getElementById('in-isi').value || 'Pilih template atau ketik manual...';
+            const t = document.getElementById('in-ttd').value || 'Nama Penandatangan';
+            const d = document.getElementById('in-tanggal').value || new Date().toISOString().split('T')[0];
+            container.className = `letter-preview ${settings.paper === 'f4' ? 'paper-f4' : ''}`;
+            container.style.fontSize = settings.fontSize;
+            container.style.fontFamily = settings.fontFamily === 'serif' ? 'Merriweather, serif' : 'Inter, sans-serif';
+            container.innerHTML = `
+                <div class="flex items-center justify-between mb-2">
+                    <div class="w-20">${settings.logoLeft ? `<img src="${settings.logoLeft}" class="h-20 object-contain">` : ''}</div>
+                    <div class="text-center flex-1 mx-4">
+                        <h2 class="text-lg font-bold uppercase leading-tight">${settings.gov}</h2>
+                        <h1 class="text-xl font-black uppercase leading-tight mb-1">${settings.dept}</h1>
+                        <p class="text-[9pt] italic leading-tight">${settings.address}</p>
+                    </div>
+                    <div class="w-20">${settings.logoRight ? `<img src="${settings.logoRight}" class="h-20 object-contain">` : ''}</div>
+                </div>
+                <div class="kop-line"></div>
+                <div class="mt-8 text-right mb-8">Kediri, ${new Date(d).toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'})}</div>
+                <div class="mb-10 space-y-1">
+                    <p>Nomor : ${n}</p><p>Lampiran : -</p><p>Perihal : <strong>${p}</strong></p>
+                </div>
+                <div class="text-justify leading-relaxed whitespace-pre-wrap mb-24 min-h-[400px]">${i}</div>
+                <div class="flex justify-end"><div class="text-center w-72"><p class="mb-24">Kepala,</p><p class="font-bold underline uppercase">${t}</p><p class="text-sm">NIP. .............................</p></div></div>
+            `;
+        };
+
+        window.setDocConfig = (k, v) => { settings[k] = v; updateSettingsUI(); updatePreview(); };
+        window.triggerLogo = (s) => document.getElementById(`file-logo-${s}`).click();
+        window.handleLogoUpload = (i, s) => {
+            const f = i.files[0]; if(!f) return;
+            const r = new FileReader(); r.onload = (e) => { settings[s === 'left' ? 'logoLeft' : 'logoRight'] = e.target.result; updateSettingsUI(); updatePreview(); }; r.readAsDataURL(f);
+        };
+        window.saveSettings = async () => {
+            if(!user) return;
+            settings.gov = document.getElementById('set-gov').value;
+            settings.dept = document.getElementById('set-dept').value;
+            settings.address = document.getElementById('set-address').value;
+            await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'config', 'app_settings'), settings);
+            alert("Setelan disimpan!");
+        };
+
+        function listenSurat() {
+            if(!user) return;
+            onSnapshot(collection(db, 'artifacts', appId, 'users', user.uid, 'arsip'), (s) => {
+                allSurat = s.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderGrid();
+            });
+        }
+
+        window.renderGrid = () => {
+            const grid = document.getElementById('arsip-grid');
+            const filtered = allSurat.filter(s => s.kategori === currentFilter);
+            grid.innerHTML = '';
+            document.getElementById('empty-state').classList.toggle('hidden', filtered.length > 0);
+            filtered.forEach(s => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-[2.5rem] border border-slate-100 p-6 group hover:shadow-xl transition-all relative";
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="text-[9px] font-black text-indigo-400 uppercase">${s.nomor}</span>
+                        <div class="flex gap-2">
+                             <button onclick="handlePrint('${s.id}')" class="p-2 bg-slate-50 text-indigo-600 rounded-lg"><i data-lucide="printer" class="w-4 h-4"></i></button>
+                             <button onclick="deleteArsip('${s.id}')" class="p-2 bg-red-50 text-red-400 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                    <h4 class="font-bold text-slate-800 text-sm line-clamp-2">${s.perihal}</h4>
+                    <p class="text-[10px] text-slate-400 mt-2">${new Date(s.tanggal).toLocaleDateString('id-ID')}</p>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        };
+
+        window.deleteArsip = async (id) => { if(confirm("Hapus arsip ini?")) await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'arsip', id)); };
+        window.saveCreatedSurat = async () => {
+            if(!user) return;
+            await addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'arsip'), {
+                nomor: document.getElementById('in-nomor').value, perihal: document.getElementById('in-perihal').value,
+                tanggal: document.getElementById('in-tanggal').value, isi: document.getElementById('in-isi').value,
+                ttd: document.getElementById('in-ttd').value, kategori: 'keluar', tipe: 'Digital', createdAt: serverTimestamp()
+            });
+            switchTab('arsip');
+        };
+
+        window.switchTab = (tab) => {
+            document.getElementById('tab-arsip').classList.toggle('hidden', tab !== 'arsip');
+            document.getElementById('tab-buat').classList.toggle('hidden', tab !== 'buat');
+            document.getElementById('tab-setelan').classList.toggle('hidden', tab !== 'setelan');
+            ['arsip', 'buat', 'setelan'].forEach(t => document.getElementById(`btn-tab-${t}`).className = t === tab ? 'px-5 py-2 rounded-lg text-xs font-bold transition-all bg-white shadow-sm text-indigo-600' : 'px-5 py-2 rounded-lg text-xs font-bold transition-all text-slate-500');
+            if(tab === 'buat') updatePreview();
+            lucide.createIcons();
+        };
+
+        window.handlePrint = (id) => {
+            const s = allSurat.find(x => x.id === id); if(!s) return;
+            const v = document.getElementById('print-view');
+            v.className = `print-area ${settings.paper === 'f4' ? 'paper-f4' : ''}`;
+            v.style.fontSize = settings.fontSize; v.style.fontFamily = settings.fontFamily === 'serif' ? 'Merriweather, serif' : 'Inter, sans-serif';
+            v.innerHTML = `<div class="letter-preview" style="box-shadow:none; width:100%"><div class="flex items-center justify-between mb-2"><div class="w-20">${settings.logoLeft ? `<img src="${settings.logoLeft}" class="h-20">` : ''}</div><div class="text-center flex-1 mx-4"><h2 class="text-lg font-bold uppercase">${settings.gov}</h2><h1 class="text-xl font-black uppercase">${settings.dept}</h1><p class="text-[9pt] italic">${settings.address}</p></div><div class="w-20">${settings.logoRight ? `<img src="${settings.logoRight}" class="h-20">` : ''}</div></div><div class="kop-line"></div><div class="mt-8 text-right mb-8">Kediri, ${new Date(s.tanggal).toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'})}</div><div class="mb-10"><p>Nomor : ${s.nomor}</p><p>Perihal : <strong>${s.perihal}</strong></p></div><div class="text-justify whitespace-pre-wrap mb-24">${s.isi}</div><div class="flex justify-end"><div class="text-center w-72"><p class="mb-24">Kepala,</p><p class="font-bold underline">${s.ttd}</p></div></div></div>`;
+            window.print();
+        };
+
+        function populateTahun() {
+            const s = document.getElementById('filter-tahun'); const y = new Date().getFullYear();
+            s.innerHTML = `<option value="all">Semua Tahun</option>`;
+            for(let i=0; i<5; i++) s.innerHTML += `<option value="${y-i}">${y-i}</option>`;
+            s.value = y;
+        }
+
+        window.setFilter = (f) => { currentFilter = f; renderGrid(); };
+        window.openUploadModal = () => document.getElementById('modal-upload').classList.remove('hidden');
+        window.closeUploadModal = () => document.getElementById('modal-upload').classList.add('hidden');
+
+        startApp();
+        document.getElementById('in-tanggal').valueAsDate = new Date();
+    </script>
+</body>
+</html>
